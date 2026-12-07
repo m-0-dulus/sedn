@@ -1,0 +1,52 @@
+[
+  {
+    "cohort": "VIT",
+    "n": 420,
+    "features": [
+      "gender_male",
+      "study_year",
+      "peer_smoker_count",
+      "free_cigarette",
+      "social_visits",
+      "smoking_status"
+    ],
+    "missing_by_feature": {
+      "gender_male": 0,
+      "study_year": 0,
+      "peer_smoker_count": 0,
+      "free_cigarette": 0,
+      "social_visits": 0,
+      "smoking_status": 0
+    },
+    "complete_case_n": 420,
+    "smoking_status_counts": {
+      "0": 26,
+      "1": 394
+    }
+  },
+  {
+    "cohort": "Multi-institution",
+    "n": 101,
+    "features": [
+      "gender_male",
+      "study_year",
+      "peer_smoker_count",
+      "free_cigarette",
+      "social_visits",
+      "smoking_status"
+    ],
+    "missing_by_feature": {
+      "gender_male": 0,
+      "study_year": 0,
+      "peer_smoker_count": 18,
+      "free_cigarette": 0,
+      "social_visits": 0,
+      "smoking_status": 0
+    },
+    "complete_case_n": 83,
+    "smoking_status_counts": {
+      "0": 77,
+      "1": 24
+    }
+  }
+]

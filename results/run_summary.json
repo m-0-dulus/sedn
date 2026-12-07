@@ -1,0 +1,36 @@
+{
+  "cohorts": {
+    "VIT_n": 420,
+    "Multi_institution_n": 83
+  },
+  "common_features": [
+    "gender_male",
+    "study_year",
+    "peer_smoker_count",
+    "free_cigarette",
+    "social_visits",
+    "smoking_status"
+  ],
+  "alpha": 0.12,
+  "selection_gamma_grid": [
+    0,
+    0.5,
+    1,
+    1.5
+  ],
+  "directions": [
+    -1,
+    1
+  ],
+  "bootstraps": 100,
+  "surrogate": {
+    "simulation_rows": 300,
+    "train_rows": 225,
+    "test_rows": 75,
+    "test_R2": 0.45269361605626957,
+    "test_MAE": 0.01115530155627488,
+    "test_RMSE": 0.01795104426082502,
+    "interpretation": "Synthetic-data validation only; not trained on human outcome labels."
+  },
+  "caution": "Exploratory results under analyst-specified hypothetical selection scenarios; not population estimates or causal effects."
+}
