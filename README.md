@@ -1,170 +1,47 @@
-<div align="center">
+# SEDN Explorer — research prototype
 
-# SEDN
-### Selection-Envelope Differential Networks
+This project contains an exploratory computational implementation of Selection-Envelope Differential Networks (SEDN) using the two questionnaire files available in the conversation.
 
-**Exploring selection sensitivity and differential robustness in behavioural networks across cohorts.**
+## Included
 
-<img src="assets/sedn_network_animation.gif" alt="Animated conceptual network showing edge strengths changing across selection scenarios" width="760">
+- `sedn_pipeline.py`: data harmonisation, cohort-specific regularised partial-correlation networks, hypothetical selection-scenario weighting, edge sensitivity envelopes, bootstrap edge stability, simulation experiments and a random-forest surrogate.
+- `app.py`: Streamlit dashboard.
+- `data/`: source VIT Excel workbook and a converted Excel copy of the Apple Numbers multi-institution workbook.
+- `results/`: populated by the reproducible pipeline.
 
-![Status](https://img.shields.io/badge/status-research%20prototype-orange)
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-
-</div>
-
----
-
-## What is SEDN?
-
-**SEDN** is a computational research framework for analysing how participant-selection mechanisms may affect estimated behavioural networks and comparisons between cohorts.
-
-It explores:
-- Cohort-specific behavioural network estimation.
-- Scenario-based selection-sensitivity analysis.
-- Edge-wise sensitivity envelopes.
-- Differential network comparisons.
-- Simulation-based evaluation and machine-learning surrogates.
-
-The current empirical application investigates smoking behaviour among Indian college students.
-
-> **Research status:** SEDN is an experimental framework under development. Its estimators, assumptions, scenario definitions and empirical findings require further validation. Sensitivity envelopes are conditional on specified scenarios; they are not automatically confidence intervals or causal effects.
-
-## How it works
-
-```mermaid
-flowchart TD
-    A[Questionnaire cohorts] --> B[Data audit and harmonisation]
-    B --> C[Cohort-specific network estimation]
-    C --> D[Define selection scenarios]
-    D --> E[Re-estimate networks across scenarios]
-    E --> F[Edge sensitivity envelopes]
-    F --> G[Differential network analysis]
-    G --> H[Robustness assessment]
-    I[Synthetic simulations] --> J[Benchmark and validate]
-    J --> G
-```
-
-## Core components
-
-| Component | Purpose |
-|---|---|
-| Behavioural networks | Represent conditional associations among measured variables |
-| Selection scenarios | Explore specified alternative participant-selection mechanisms |
-| Sensitivity envelopes | Summarise edge estimates across scenarios |
-| Differential envelopes | Summarise between-cohort edge differences across paired scenarios |
-| Simulation experiments | Evaluate behaviour under controlled data-generating processes |
-| ML surrogate | Approximate simulation-level sensitivity outcomes, not individual smoking behaviour |
-
-## Repository structure
-
-```text
-SEDN/
-├── assets/
-│   └── sedn_network_animation.gif
-├── data/                  # Add permitted datasets locally
-├── results/               # Generated analysis outputs
-├── sedn_v2.py
-├── app_v2.py
-├── requirements.txt
-└── README.md
-```
-
-## Getting started
-
-### 1. Clone
+## Run locally
 
 ```bash
-git clone https://github.com/<your-username>/<your-repository>.git
-cd <your-repository>
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\\Scripts\\activate
+pip install -r requirements.txt
+python sedn_pipeline.py --bootstraps 100
+streamlit run app.py
 ```
 
-### 2. Create an environment
+## What the current prototype does
 
-**macOS / Linux**
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
+The empirical analysis uses six harmonised variables: gender, study year, peer-smoker count, free-cigarette offer, social-spot visits and current smoking status. CGPA is excluded because the multi-institution sheet contains inconsistent grading scales and free-text responses, making direct cross-cohort comparison unsafe. The VIT questionnaire uses Mamu Gali visits; the other cohort uses off-campus social-spot visit categories. Binned answers in the multi-institution cohort are represented by category midpoints where applicable. This is a pragmatic harmonisation and should be checked against the original questionnaire/codebook before publication.
 
-**Windows PowerShell**
-```powershell
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-```
+Networks are estimated using a Gaussian graphical model with graphical-lasso regularisation. Edge weights are precision-matrix-derived partial correlations. This is a tractable baseline for the prototype, not a final claim that all variables are continuous Gaussian measurements. The small second cohort makes regularisation and stability analysis particularly important.
 
-### 3. Install dependencies
+## Critical interpretation constraints
 
-```bash
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
+1. The relative selection function is analyst-specified. We do not know the actual participant inclusion probabilities. Inverse relative weights therefore define sensitivity scenarios, not valid design weights.
+2. The scenario score uses peer-smoker count, free-cigarette offers and social-spot visits. The scenario grid includes both directions to avoid assuming that recruitment necessarily favoured higher-exposure participants.
+3. The VIT cohort was recruited in person around Mamu Gali, but the exact respondent-selection mechanism is unknown. The multi-institution sample has a different recruitment structure. The common-target assumption is not verifiable from these data.
+4. The differential envelope is the range across the chosen paired scenario grid. It is not a confidence interval, p-value, identification region guaranteed by theory, or causal effect.
+5. Bootstrap edge-selection frequency measures sampling stability and is kept separate from selection-scenario sensitivity.
+6. The surrogate model is trained only on synthetic experiments where the data-generating process is known. It is an emulator for scenario-level envelope width, not a model trained to predict participant smoking.
+7. The 394/420 VIT `Smoking Status=1` values are retained as encoded in the workbook. Confirm the questionnaire's codebook meaning before final publication. The observed sample proportion must not be reported as VIT-wide smoking prevalence.
+8. No retrospective ethics approval or consent claim is made by this code. Document the actual consent and ethics process independently.
 
-### 4. Add datasets
+## Before publication
 
-Place the input spreadsheets in `data/` using these filenames:
-
-```text
-data/vit_cohort.xlsx
-data/multi_institution_cohort.xlsx
-```
-
-Do not commit raw questionnaire responses or potentially identifiable information to a public repository. Check consent, institutional requirements and data-sharing permissions before sharing data.
-
-### 5. Run SEDN
-
-```bash
-python sedn_v2.py --bootstraps 200 --simulations 200
-```
-
-### 6. Launch the dashboard
-
-```bash
-python -m streamlit run app_v2.py
-```
-
-The dashboard provides views for network comparison, selection sensitivity, differential envelopes, cohort comparisons and the simulation-trained surrogate.
-
-## Outputs
-
-The pipeline writes generated artifacts to `results/`, including:
-- Cohort-specific baseline network estimates.
-- Scenario-specific edge weights.
-- Edge-wise sensitivity summaries.
-- Differential sensitivity envelopes.
-- Data audits and run summaries.
-- Synthetic simulation data and surrogate evaluation metrics.
-
-Inspect the data audit and run summary before interpreting outputs.
-
-## Methodological cautions
-
-1. **Selection scenarios are assumptions.** Scenario weights are not known inclusion probabilities unless supported by a defensible sampling model.
-2. **Recruitment mechanisms differ.** Cohort comparisons require careful consideration of recruitment, composition and measurement differences.
-3. **Envelopes are scenario-dependent.** They are not automatically confidence intervals or population identification bounds.
-4. **Association is not causation.** Cross-sectional questionnaire networks do not establish causal effects.
-5. **Mixed data require appropriate estimators.** The current v2 implementation uses a Gaussian-copula rank-score approximation followed by graphical lasso. This is exploratory, not a fully validated mixed graphical model.
-6. **The surrogate has a limited role.** It is trained on synthetic experiments to approximate simulation-level sensitivity outcomes, not individual smoking behaviour.
-
-## Research direction
-
-- Define a reproducible selection-sensitivity procedure.
-- Evaluate it under controlled simulations and benchmark it against relevant alternatives.
-- Apply the validated procedure cautiously to independently recruited student cohorts.
-
-## Citation
-
-A formal publication or preprint citation will be added when available. Until then, cite the repository URL and version/commit when referring to the software.
-
-## Contributing
-
-Feedback on methodology, implementation, reproducibility and validation is welcome. Please do not share private participant data in issues or pull requests.
-
----
-
-<div align="center">
-
-**SEDN — studying what changes when selection changes.**
-
-<sub>Research prototype · Methods and validation are ongoing</sub>
-
-</div>
+- Verify the original response coding and the meaning of `Smoking Status=1`.
+- Verify the mapping of ordinal categories to numeric midpoints.
+- Consider a mixed graphical model or other estimator appropriate for mixed categorical/continuous data; document comparability and tuning.
+- Run a broader simulation study with known target networks, varied selection mechanisms, sample sizes, sparsity, misspecification and positivity violations.
+- Compare SEDN with unweighted estimation and established sensitivity-analysis baselines.
+- Pre-specify plausible scenario sets with substantive justification rather than choosing them after seeing results.
+- Report the non-probability sampling limitations and avoid causal/population claims.
