@@ -1,170 +1,145 @@
+<div align="center"><img src="assets/sedn_hero.svg" alt="SEDN — Selection-Envelope Differential Networks" width="100%">
+<strong>A computational framework for studying selection sensitivity in behavioural networks.</strong>
+<p>
+<a href="#overview">Overview</a> · <a href="#pipeline">Pipeline</a> · <a href="#quick-start">Quick start</a> · <a href="#method">Method</a> · <a href="#caveats">Caveats</a>
+</p><img src="https://img.shields.io/badge/status-research%20prototype-DF8B36?style=flat-square" alt="Research prototype">
+<img src="https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+">
+<img src="https://img.shields.io/badge/interface-Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white" alt="Streamlit">
+<img src="https://img.shields.io/badge/domain-computational%20social%20science-64748B?style=flat-square" alt="Computational social science"></div><a id="overview"></a>
+01 / Overview
+What happens to a behavioural network when the way participants enter a study changes?
+
+SEDN — Selection-Envelope Differential Networks — is an experimental computational framework for examining how specified participant-selection scenarios may influence estimated network edges and comparisons between cohorts.
+
+The current application explores smoking behaviour among Indian college students using questionnaire cohorts. The broader aim is methodological: make the sensitivity of network conclusions to recruitment assumptions more explicit.
+<table>
+<tr>
+<td width="50%" valign="top">Network estimation
+Estimate cohort-specific behavioural networks from harmonised questionnaire variables.
+</td>
+<td width="50%" valign="top">Selection sensitivity
+Vary explicit selection scenarios and examine how edge estimates respond.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">Differential envelopes
+Summarise how between-cohort edge differences vary across paired scenarios.
+</td>
+<td width="50%" valign="top">Simulation experiments
+Use controlled synthetic data to examine method behaviour and benchmark alternatives.
+</td>
+</tr>
+</table>[!IMPORTANT]
+Research prototype — not a validated statistical package. The estimators, scenario definitions, assumptions and empirical findings are still being evaluated. Results should be treated as exploratory and conditional on the specified scenarios.
+
+<a id="pipeline"></a>
+02 / The SEDN workflow
 <div align="center">
-
-# SEDN
-### Selection-Envelope Differential Networks
-
-**Exploring selection sensitivity and differential robustness in behavioural networks across cohorts.**
-
-<img src="assets/sedn_network_animation.gif" alt="Animated conceptual network showing edge strengths changing across selection scenarios" width="760">
-
-![Status](https://img.shields.io/badge/status-research%20prototype-orange)
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-
-</div>
-
----
-
-## What is SEDN?
-
-**SEDN** is a computational research framework for analysing how participant-selection mechanisms may affect estimated behavioural networks and comparisons between cohorts.
-
-It explores:
-- Cohort-specific behavioural network estimation.
-- Scenario-based selection-sensitivity analysis.
-- Edge-wise sensitivity envelopes.
-- Differential network comparisons.
-- Simulation-based evaluation and machine-learning surrogates.
-
-The current empirical application investigates smoking behaviour among Indian college students.
-
-> **Research status:** SEDN is an experimental framework under development. Its estimators, assumptions, scenario definitions and empirical findings require further validation. Sensitivity envelopes are conditional on specified scenarios; they are not automatically confidence intervals or causal effects.
-
-## How it works
-
-```mermaid
+<img src="assets/sedn_network_animation.gif" alt="Conceptual network animation illustrating edge strengths changing across selection scenarios" width="82%">
+<br>
+<sub><em>Conceptual illustration only — edge changes are animated for explanation and are not empirical estimates.</em></sub>
+</div>```mermaid
 flowchart TD
-    A[Questionnaire cohorts] --> B[Data audit and harmonisation]
-    B --> C[Cohort-specific network estimation]
-    C --> D[Define selection scenarios]
-    D --> E[Re-estimate networks across scenarios]
-    E --> F[Edge sensitivity envelopes]
-    F --> G[Differential network analysis]
-    G --> H[Robustness assessment]
-    I[Synthetic simulations] --> J[Benchmark and validate]
+    A["Questionnaire cohorts"] --> B["Data audit & harmonisation"]
+    B --> C["Cohort-specific network estimation"]
+    C --> D["Specify selection scenarios"]
+    D --> E["Re-estimate across scenarios"]
+    E --> F["Edge sensitivity envelopes"]
+    F --> G["Differential edge envelopes"]
+    G --> H["Assess scenario robustness"]
+    I["Synthetic data experiments"] --> J["Benchmark & evaluate"]
     J --> G
+    classDef input fill:#14243A,stroke:#67D9D0,color:#EAF2FF
+    classDef process fill:#172B43,stroke:#8C9EFF,color:#EAF2FF
+    classDef output fill:#20334A,stroke:#67D9D0,color:#EAF2FF
+    class A,I input
+    class B,C,D,E,J process
+    class F,G,H output
 ```
+<a id="method"></a>
+03 / Method at a glance
+For an edge \(e\), SEDN examines the range of estimates produced over a specified scenario set \(\Gamma\):
+\[
+\mathcal{E}_e(\Gamma)=
+\left[
+\inf_{\gamma\in\Gamma}\hat{w}_e(\gamma),
+\sup_{\gamma\in\Gamma}\hat{w}_e(\gamma)
+\right]
+\]
+For two cohorts, the differential edge is:
+\[
+\Delta_e(\gamma_1,\gamma_2)
+=
+\hat{w}_{e,1}(\gamma_1)-\hat{w}_{e,2}(\gamma_2)
+\]
+An envelope that crosses zero indicates that the sign of the estimated cohort contrast changes within the scenarios examined. An envelope that excludes zero indicates sign stability within those scenarios only. Neither result, by itself, establishes a population-level difference or a causal effect.
 
-## Core components
-
-| Component | Purpose |
-|---|---|
-| Behavioural networks | Represent conditional associations among measured variables |
-| Selection scenarios | Explore specified alternative participant-selection mechanisms |
-| Sensitivity envelopes | Summarise edge estimates across scenarios |
-| Differential envelopes | Summarise between-cohort edge differences across paired scenarios |
-| Simulation experiments | Evaluate behaviour under controlled data-generating processes |
-| ML surrogate | Approximate simulation-level sensitivity outcomes, not individual smoking behaviour |
-
-## Repository structure
-
-```text
-SEDN/
-├── assets/
-│   └── sedn_network_animation.gif
-├── data/                  # Add permitted datasets locally
-├── results/               # Generated analysis outputs
-├── sedn_v2.py
-├── app_v2.py
-├── requirements.txt
-└── README.md
-```
-
-## Getting started
-
-### 1. Clone
-
-```bash
+<a id="quick-start"></a>
+04 / Quick start
+Requirements: Python 3.10+, input cohort spreadsheets, and macOS, Linux or Windows.
+1. Clone the repository
 git clone https://github.com/<your-username>/<your-repository>.git
 cd <your-repository>
-```
-
-### 2. Create an environment
-
-**macOS / Linux**
-```bash
-python3 -m venv .venv
+2. Create and activate an environment
+<details>
+<summary><strong>macOS / Linux</strong></summary>python3 -m venv .venv
 source .venv/bin/activate
-```
-
-**Windows PowerShell**
-```powershell
-py -m venv .venv
+</details><details>
+<summary><strong>Windows PowerShell</strong></summary>py -m venv .venv
 .venv\Scripts\Activate.ps1
-```
-
-### 3. Install dependencies
-
-```bash
+</details>3. Install dependencies
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-```
-
-### 4. Add datasets
-
-Place the input spreadsheets in `data/` using these filenames:
-
-```text
-data/vit_cohort.xlsx
-data/multi_institution_cohort.xlsx
-```
-
-Do not commit raw questionnaire responses or potentially identifiable information to a public repository. Check consent, institutional requirements and data-sharing permissions before sharing data.
-
-### 5. Run SEDN
-
-```bash
+4. Add the input files
+data/
+├── vit_cohort.xlsx
+└── multi_institution_cohort.xlsx
+5. Run the analysis and dashboard
 python sedn_v2.py --bootstraps 200 --simulations 200
-```
-
-### 6. Launch the dashboard
-
-```bash
 python -m streamlit run app_v2.py
-```
-
-The dashboard provides views for network comparison, selection sensitivity, differential envelopes, cohort comparisons and the simulation-trained surrogate.
-
-## Outputs
-
-The pipeline writes generated artifacts to `results/`, including:
-- Cohort-specific baseline network estimates.
-- Scenario-specific edge weights.
-- Edge-wise sensitivity summaries.
-- Differential sensitivity envelopes.
-- Data audits and run summaries.
-- Synthetic simulation data and surrogate evaluation metrics.
+The dashboard is organised around network comparison, selection sensitivity, differential envelopes, cohort comparisons and the simulation-trained surrogate.
+05 / Repository map
+SEDN/
+├── assets/
+│   ├── sedn_hero.svg
+│   └── sedn_network_animation.gif
+├── data/                  # Local input data; do not publish raw responses
+├── results/               # Generated outputs
+├── sedn_v2.py             # Analysis pipeline
+├── app_v2.py              # Streamlit dashboard
+├── requirements.txt
+└── README.md
+06 / Outputs
+The pipeline writes artifacts to results/, including cohort-specific baseline networks, scenario-specific edge weights, edge-wise sensitivity summaries, differential envelopes, data audits, run summaries, synthetic simulation data and surrogate evaluation metrics.
 
 Inspect the data audit and run summary before interpreting outputs.
 
-## Methodological cautions
+<a id="caveats"></a>
+07 / Methodological caveats
+1. Selection scenarios are assumptions. Scenario weights are not known inclusion probabilities unless supported by a defensible sampling model.
+2. Recruitment mechanisms matter. Cohorts may differ in recruitment, composition and measurement; these differences should not automatically be attributed to selection alone.
+3. Envelopes are scenario-dependent. They are not automatically confidence intervals, formal identification bounds or probability statements.
+4. Association is not causation. Cross-sectional questionnaire networks do not establish causal effects.
+5. The current estimator is exploratory. The v2 implementation uses a Gaussian-copula rank-score approximation followed by graphical lasso. It is not a fully validated mixed graphical model.
+6. The surrogate has a narrow role. It is trained on synthetic experiments to approximate simulation-level sensitivity outcomes, not to predict individual smoking behaviour.
+08 / Data responsibility
+This README kit does not include participant-level questionnaire data. Before adding or sharing any dataset, verify consent conditions, institutional requirements, privacy obligations and data-sharing permissions. Do not commit names, contact details, raw responses or other potentially identifying information.
+09 / Research roadmap
+- [ ] Finalise and document the selection-scenario specification
+- [ ] Audit variable coding, missingness and cross-cohort harmonisation
+- [ ] Evaluate performance under controlled data-generating processes
+- [ ] Benchmark against relevant existing methods
+- [ ] Separate scenario sensitivity from sampling uncertainty
+- [ ] Report empirical findings with appropriate limitations
+10 / Citation
+A formal paper or preprint citation will be added when available. Until then, cite the repository URL and the exact release or commit used.
+11 / Contributing
+Methodological feedback, reproducibility checks, bug reports and implementation suggestions are welcome. Please do not submit private participant data through issues or pull requests.
+<div align="center">SEDN
+<em>Studying what changes when selection changes.</em>
 
-1. **Selection scenarios are assumptions.** Scenario weights are not known inclusion probabilities unless supported by a defensible sampling model.
-2. **Recruitment mechanisms differ.** Cohort comparisons require careful consideration of recruitment, composition and measurement differences.
-3. **Envelopes are scenario-dependent.** They are not automatically confidence intervals or population identification bounds.
-4. **Association is not causation.** Cross-sectional questionnaire networks do not establish causal effects.
-5. **Mixed data require appropriate estimators.** The current v2 implementation uses a Gaussian-copula rank-score approximation followed by graphical lasso. This is exploratory, not a fully validated mixed graphical model.
-6. **The surrogate has a limited role.** It is trained on synthetic experiments to approximate simulation-level sensitivity outcomes, not individual smoking behaviour.
 
-## Research direction
 
-- Define a reproducible selection-sensitivity procedure.
-- Evaluate it under controlled simulations and benchmark it against relevant alternatives.
-- Apply the validated procedure cautiously to independently recruited student cohorts.
 
-## Citation
-
-A formal publication or preprint citation will be added when available. Until then, cite the repository URL and version/commit when referring to the software.
-
-## Contributing
-
-Feedback on methodology, implementation, reproducibility and validation is welcome. Please do not share private participant data in issues or pull requests.
-
----
-
-<div align="center">
-
-**SEDN — studying what changes when selection changes.**
-
-<sub>Research prototype · Methods and validation are ongoing</sub>
-
+<sub>Research prototype · Open to methodological review · Validation ongoing</sub>
 </div>
