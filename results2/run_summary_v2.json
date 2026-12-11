@@ -1,0 +1,20 @@
+{
+  "alpha": 0.08,
+  "bootstraps": 200,
+  "gamma_max": 1.5,
+  "n_complete": {
+    "VIT": 420,
+    "Multi-institution": 86
+  },
+  "surrogate": {
+    "simulation_experiments": 200,
+    "train_n": 150,
+    "test_n": 50,
+    "random_forest_R2": 0.6358409778967906,
+    "random_forest_MAE": 0.005826429984571974,
+    "dummy_R2": -0.004003249827429611,
+    "dummy_MAE": 0.009276533950143766,
+    "note": "Synthetic experiments only. Surrogate predicts simulation-level mean envelope width, not participant smoking behaviour."
+  },
+  "coding_confirmation": "VIT 1=smoker, 0=non-smoker; confirmed by user. Signed comparisons are enabled."
+}

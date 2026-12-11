@@ -1,0 +1,16 @@
+edge,abs_weight_vit,abs_weight_multi,abs_magnitude_difference,signed_difference_status
+gender_male — study_year,0.0,0.058864496933967364,-0.058864496933967364,NOT COMPUTED: VIT smoking-status coding direction unverified
+gender_male — peer_smoker_count,0.0,0.05919190401038166,-0.05919190401038166,NOT COMPUTED: VIT smoking-status coding direction unverified
+gender_male — free_cigarette,0.0,0.045096123942979446,-0.045096123942979446,NOT COMPUTED: VIT smoking-status coding direction unverified
+gender_male — social_visits,0.0,0.0,0.0,NOT COMPUTED: VIT smoking-status coding direction unverified
+gender_male — smoking_status,0.0,0.12821867688154642,-0.12821867688154642,NOT COMPUTED: VIT smoking-status coding direction unverified
+study_year — peer_smoker_count,0.0,0.09810582938723215,-0.09810582938723215,NOT COMPUTED: VIT smoking-status coding direction unverified
+study_year — free_cigarette,0.0,0.06394142550870124,-0.06394142550870124,NOT COMPUTED: VIT smoking-status coding direction unverified
+study_year — social_visits,0.0,0.0,0.0,NOT COMPUTED: VIT smoking-status coding direction unverified
+study_year — smoking_status,0.0,0.02118743709298459,-0.02118743709298459,NOT COMPUTED: VIT smoking-status coding direction unverified
+peer_smoker_count — free_cigarette,0.0,0.29106457362260085,-0.29106457362260085,NOT COMPUTED: VIT smoking-status coding direction unverified
+peer_smoker_count — social_visits,0.0,0.12435821075843394,-0.12435821075843394,NOT COMPUTED: VIT smoking-status coding direction unverified
+peer_smoker_count — smoking_status,0.11889388704753219,0.28260478490947766,-0.16371089786194548,NOT COMPUTED: VIT smoking-status coding direction unverified
+free_cigarette — social_visits,0.0,0.24435328619263358,-0.24435328619263358,NOT COMPUTED: VIT smoking-status coding direction unverified
+free_cigarette — smoking_status,0.00013438200412861393,0.06815991770659446,-0.06802553570246585,NOT COMPUTED: VIT smoking-status coding direction unverified
+social_visits — smoking_status,0.0,0.3366102129187185,-0.3366102129187185,NOT COMPUTED: VIT smoking-status coding direction unverified

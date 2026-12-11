@@ -1,0 +1,51 @@
+{
+  "VIT": {
+    "n_raw": 420,
+    "n_complete": 420,
+    "missing": {
+      "gender_male": 0,
+      "study_year": 0,
+      "peer_smoker_count": 0,
+      "free_cigarette": 0,
+      "social_visits": 0,
+      "smoking_status": 0
+    },
+    "smoking_status_raw_counts": {
+      "1": 394,
+      "0": 26
+    },
+    "smoking_status_semantics": "CONFIRMED BY USER: 1=smoker, 0=non-smoker."
+  },
+  "Multi-institution": {
+    "n_raw": 101,
+    "n_complete": 86,
+    "missing": {
+      "gender_male": 0,
+      "study_year": 0,
+      "peer_smoker_count": 15,
+      "free_cigarette": 0,
+      "social_visits": 0,
+      "smoking_status": 0
+    },
+    "smoking_status_raw_counts": {
+      "No": 77,
+      "Yes": 24
+    },
+    "smoking_status_semantics": "Yes=1, No=0 from explicit questionnaire labels."
+  },
+  "common_variables": [
+    "gender_male",
+    "study_year",
+    "peer_smoker_count",
+    "free_cigarette",
+    "social_visits",
+    "smoking_status"
+  ],
+  "estimator": "Gaussian-copula rank-score graphical lasso; exploratory mixed ordinal/binary approximation",
+  "limitations": [
+    "VIT smoking-status coding confirmed by user: 1=smoker, 0=non-smoker.",
+    "Ordinal/count categories are represented by empirical rank scores; ties affect the latent Gaussian approximation.",
+    "Common target population is an assumption, not established by these data.",
+    "Sensitivity weights are hypothetical scenarios, not estimated inclusion probabilities."
+  ]
+}
