@@ -187,7 +187,7 @@ with tabs[3]:
 
 with tabs[4]:
     metrics = summary.get("surrogate", {})
-    st.subheader("Random-forest surrogate: synthetic experiments only")
+    st.subheader("Random forest surrogate: synthetic experiments only")
     st.json(metrics)
     st.caption(
         "The surrogate predicts simulation level mean edge envelope width. "
