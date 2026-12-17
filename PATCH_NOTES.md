@@ -8,3 +8,4 @@
 - Added repeated K-fold benchmark on matched simulated data: Pearson v1-style proxy versus rank-Gaussian copula v2.
 - Integrated the VIT smoker-only exploratory subnetwork.
 - Estimator remains exploratory; no unsupported MGM claim is made.
+
