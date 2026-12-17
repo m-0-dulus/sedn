@@ -1,14 +1,15 @@
 import json
 from pathlib import Path
 import pandas as pd
+import numpy as np
 import plotly.express as px
 import streamlit as st
 
 ROOT=Path(__file__).parent
 RES=ROOT/"results"
 st.set_page_config(page_title="SEDN | Research Explorer",layout="wide")
-st.title("SEDN | Selection-sensitivity network explorer")
-st.caption("Research prototype. The current Gaussian-copula graphical-lasso estimator is exploratory for mixed binary, ordinal and count variables.")
+st.title("SEDN | Selection sensitivity network explorer")
+st.caption("Research prototype. The current Gaussian copula graphical-lasso estimator is exploratory for mixed binary, ordinal and count variables.")
 
 def csv(name):
     p=RES/name
@@ -22,8 +23,7 @@ if summary is None:
     st.warning("Run `python sedn_v2.py` from the project root first.")
     st.stop()
 audit=js("data_audit_v2.json")
-# Keep the Networks landing view focused on the multi-institution cohort.
-# VIT-specific sample information is shown only inside the VIT-relevant analysis tabs.
+
 c1,c2=st.columns(2)
 c1.metric("Multi-institution complete cases",summary["n_complete"]["Multi-institution"])
 c2.metric("Bootstrap replicates / cohort",summary["bootstraps"])
@@ -52,18 +52,51 @@ with tabs[0]:
 
 with tabs[1]:
     sens=csv("edge_sensitivity_v2.csv")
-    if sens is None: st.warning("Run the pipeline to create edge_sensitivity_v2.csv.")
+    scen=csv("scenario_edge_weights_v2.csv")
+    if sens is None or scen is None:
+        st.warning("Run the pipeline to create edge_sensitivity_v2.csv and scenario_edge_weights_v2.csv.")
     else:
         cohort=st.selectbox("Sensitivity cohort",["VIT","Multi-institution"],key="s_cohort")
         d=sens[sens.cohort==cohort].copy()
+        sd=scen[scen.cohort==cohort].copy()
+        st.subheader("Scenario selection diagnostics")
+        st.caption("Scenario selection frequency is calculated across the prespecified gamma/direction scenarios. An edge is counted as selected when its absolute estimated weight exceeds the chosen threshold. This is a descriptive threshold, not a significance test.")
+        threshold=st.slider("Absolute edge-weight threshold for scenario selection",min_value=0.01,max_value=0.20,value=0.05,step=0.005,help="An edge counts as selected when |edge weight| is greater than this value.")
+        sd["selected"]=sd.edge_weight.abs()>threshold
+        scenario_rows=[]
+        for (a,b),g in sd.groupby(["node_1","node_2"],sort=True):
+            chosen=g.loc[g.selected,"edge_weight"]
+            signs=set(np.sign(chosen.to_numpy()).astype(int)) if len(chosen) else set()
+            n_selected=int(g.selected.sum()); n_total=int(len(g)); freq=n_selected/n_total if n_total else 0.0
+            if n_selected==0: classification="Persistently absent"
+            elif n_selected<n_total: classification="Intermittently selected"
+            elif len(signs)>1: classification="Selection-sensitive (sign reversal)"
+            else: classification="Stable nonzero"
+            scenario_rows.append({"node_1":a,"node_2":b,"n_selected_scenarios":n_selected,"n_scenarios":n_total,"scenario_selection_frequency":freq,"scenario_classification":classification})
+        scen_summary=pd.DataFrame(scenario_rows)
+        d=d.merge(scen_summary,on=["node_1","node_2"],how="left",validate="one_to_one")
         d["edge"]=d.node_1+" — "+d.node_2
-        d=d.sort_values("envelope_width",ascending=False)
-        st.caption("The table and chart use the exact same filtered dataframe and CSV-derived envelope values.")
-        st.dataframe(d,use_container_width=True)
-        n=st.slider("Number of edges in chart",1,len(d),min(15,len(d)))
-        st.plotly_chart(px.bar(d.head(n).sort_values("envelope_width"),x="envelope_width",y="edge",orientation="h",
-                               title="Selection-scenario envelope widths"),use_container_width=True)
-        st.download_button("Download displayed sensitivity rows",d.to_csv(index=False),"displayed_sensitivity.csv","text/csv")
+        st.markdown("**Scenario-level edge classification**")
+        order=["Stable nonzero","Selection-sensitive (sign reversal)","Intermittently selected","Persistently absent"]
+        counts=d["scenario_classification"].value_counts().reindex(order,fill_value=0).rename_axis("classification").reset_index(name="edge_count")
+        st.dataframe(counts,use_container_width=True,hide_index=True)
+        classes=st.multiselect("Show classifications",options=order,default=order,key="scenario_class_filter")
+        nonzero_only=st.checkbox("Show only edges nonzero in the baseline network",value=False)
+        display=d[d.scenario_classification.isin(classes)].copy()
+        if nonzero_only: display=display[display.baseline_weight.abs()>threshold]
+        display=display.sort_values(["scenario_selection_frequency","envelope_width"],ascending=[True,False])
+        cols=["edge","scenario_classification","n_selected_scenarios","n_scenarios","scenario_selection_frequency","baseline_weight","envelope_min","envelope_max","envelope_width","bootstrap_selection_frequency"]
+        st.dataframe(display[cols],use_container_width=True,hide_index=True)
+        st.download_button("Download scenario classification table",display[cols].to_csv(index=False),f"{cohort.lower().replace('-','_')}_scenario_classification.csv","text/csv")
+        st.markdown("**Scenario selection frequency by edge**")
+        freq_fig=px.bar(display.sort_values("scenario_selection_frequency"),x="scenario_selection_frequency",y="edge",color="scenario_classification",orientation="h",range_x=[0,1],title="Fraction of prespecified scenarios in which each edge is selected")
+        st.plotly_chart(freq_fig,use_container_width=True)
+        st.markdown("**Selection-scenario envelope widths**")
+        st.caption("Envelope width measures the range of signed edge weights across scenarios. A zero-width edge may be persistently absent; consult its classification above.")
+        env=display.sort_values("envelope_width",ascending=False)
+        n=st.slider("Number of edges in envelope-width chart",1,max(1,len(env)),min(15,max(1,len(env))),key="env_n")
+        st.plotly_chart(px.bar(env.head(n).sort_values("envelope_width"),x="envelope_width",y="edge",orientation="h",title="Selection-scenario envelope widths"),use_container_width=True)
+        st.caption("Bootstrap selection frequency is a separate respondent-resampling diagnostic at gamma=0. Scenario selection frequency is calculated across hypothetical selection scenarios. Neither is the probability that an edge is truly present.")
 
 with tabs[2]:
     diff=csv("differential_envelopes_signed_v2.csv")
@@ -123,23 +156,29 @@ with tabs[5]:
         st.plotly_chart(px.box(raw,x="method",y="edge_weight_mae",points="outliers",title="Edge-weight MAE across matched splits"),use_container_width=True)
 
 with tabs[6]:
-    st.subheader("SEDN simulation surrogate")
+    st.subheader("SEDN differential-envelope surrogate")
     sm=js("surrogate_metrics_v2.json")
     cv=csv("surrogate_cross_validation_scores_v2.csv")
     train=csv("surrogate_simulation_training_data_v2.csv")
     model_path=RES/"sedn_surrogate_v2.joblib"
     if sm is not None and model_path.exists():
-        st.caption("A random-forest emulator trained exclusively on synthetic network/selection experiments. It estimates the mean edge-wise scenario-envelope width under the simulator's assumptions; it does not predict smoking behaviour or individual risk.")
+        st.caption("Two random-forest emulators trained only on synthetic paired-cohort simulations: one predicts differential-envelope width and the other predicts whether the envelope excludes zero. These models do not predict smoking behaviour or individual risk.")
         c1,c2,c3=st.columns(3)
-        c1.metric("Synthetic simulations",sm["simulation_rows"])
-        c2.metric("Repeated-CV MAE",f'{sm["cv_mae_mean"]:.4f} ± {sm["cv_mae_sd"]:.4f}')
-        c3.metric("Repeated-CV R²",f'{sm["cv_r2_mean"]:.3f} ± {sm["cv_r2_sd"]:.3f}')
-        st.json(sm)
+        c1.metric("Synthetic simulations",sm["simulation_count"])
+        c2.metric("Width MAE",f'{sm["width_mae_mean"]:.4f} ± {sm["width_mae_sd"]:.4f}')
+        c3.metric("Sign balanced accuracy",f'{sm["sign_balanced_accuracy_mean"]:.3f}')
+        st.markdown("**Regression: differential-envelope width**")
+        st.write(f'MAE: {sm["width_mae_mean"]:.4f} | RMSE: {sm["width_rmse_mean"]:.4f} | Mean held-out R²: {sm["width_r2_mean"]:.3f}')
+        st.markdown("**Classification: sign robustness**")
+        st.write(f'F1: {sm["sign_f1_mean"]:.3f} | ROC-AUC: {sm["sign_roc_auc_mean"]:.3f} | Brier score: {sm["sign_brier_mean"]:.3f} | Positive class fraction: {sm["sign_positive_fraction"]:.3f}')
+        st.info("Sign robustness = 1 when the complete paired differential envelope lies strictly above or below zero. An envelope touching zero is classified as non-robust.")
         if cv is not None:
-            st.plotly_chart(px.box(cv.melt(var_name="metric",value_name="score"),x="metric",y="score",points="all",title="Surrogate cross-validation scores"),use_container_width=True)
+            st.plotly_chart(px.box(cv.melt(id_vars=["fold"],var_name="metric",value_name="score"),x="metric",y="score",points="all",title="Grouped holdout performance across repeats"),use_container_width=True)
+            st.dataframe(cv,use_container_width=True)
         if train is not None:
             st.dataframe(train.head(20),use_container_width=True)
-        st.download_button("Download synthetic surrogate training data",train.to_csv(index=False) if train is not None else "", "surrogate_training_data.csv", "text/csv")
+            st.download_button("Download synthetic surrogate training data",train.to_csv(index=False),"surrogate_training_data.csv","text/csv")
+        st.json(sm)
     else:
         st.warning("Surrogate outputs are not present yet. Run the updated pipeline to generate them.")
 
@@ -147,4 +186,3 @@ with tabs[7]:
     if audit: st.json(audit)
     st.json(summary)
     st.warning("Do not describe the Gaussian-copula approximation as a fully specified mixed graphical model. A dedicated mixed-data estimator (for example, an appropriately specified MGM implementation) still needs independent validation before publication.")
-    
