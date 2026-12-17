@@ -1,0 +1,7 @@
+,gender_male,study_year,peer_smoker_count,free_cigarette,social_visits,smoking_status
+gender_male,0.0,-0.0,0.0,-0.0,-0.0,0.0
+study_year,-0.0,0.0,-0.0,0.0,-0.0,0.0
+peer_smoker_count,0.0,-0.0,0.0,-0.0,0.0,0.11889388704753219
+free_cigarette,-0.0,0.0,-0.0,0.0,-0.0,0.00013438200412861393
+social_visits,-0.0,-0.0,0.0,-0.0,0.0,0.0
+smoking_status,0.0,0.0,0.11889388704753219,0.00013438200412861393,0.0,0.0

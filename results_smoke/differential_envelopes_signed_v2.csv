@@ -1,0 +1,16 @@
+node_1,node_2,difference_definition,n_paired_scenarios,differential_envelope_min,differential_envelope_max,differential_envelope_width,includes_zero,excludes_zero,sign_robustness
+free_cigarette,smoking_status,Multi-institution minus VIT,9,0.0675158642294592,0.09981602513127277,0.03230016090181358,False,True,positive
+free_cigarette,social_visits,Multi-institution minus VIT,9,0.1911851669627989,0.25800268357646183,0.06681751661366292,False,True,positive
+gender_male,free_cigarette,Multi-institution minus VIT,9,-0.0730396080514819,-0.0,0.0730396080514819,True,False,crosses_zero
+gender_male,peer_smoker_count,Multi-institution minus VIT,9,-0.12328072109762185,0.0,0.12328072109762185,True,False,crosses_zero
+gender_male,smoking_status,Multi-institution minus VIT,9,-0.15457096578878177,-0.11069432278113776,0.043876643007644,False,True,negative
+gender_male,social_visits,Multi-institution minus VIT,9,0.0,0.04762955428729333,0.04762955428729333,True,False,crosses_zero
+gender_male,study_year,Multi-institution minus VIT,9,-0.06705148580575718,0.0,0.06705148580575718,True,False,crosses_zero
+peer_smoker_count,free_cigarette,Multi-institution minus VIT,9,0.11373251130494294,0.31908253530576675,0.2053500240008238,False,True,positive
+peer_smoker_count,smoking_status,Multi-institution minus VIT,9,0.1265995480959812,0.21629520730567872,0.08969565920969752,False,True,positive
+peer_smoker_count,social_visits,Multi-institution minus VIT,9,-0.0014449103175032708,0.21638159779532348,0.21782650811282675,True,False,crosses_zero
+social_visits,smoking_status,Multi-institution minus VIT,9,0.266058155496755,0.3425400907970933,0.07648193530033831,False,True,positive
+study_year,free_cigarette,Multi-institution minus VIT,9,0.0,0.09226941115294751,0.09226941115294751,True,False,crosses_zero
+study_year,peer_smoker_count,Multi-institution minus VIT,9,0.04148535168346575,0.10159098640078729,0.060105634717321534,False,True,positive
+study_year,smoking_status,Multi-institution minus VIT,9,0.0,0.06562688360630183,0.06562688360630183,True,False,crosses_zero
+study_year,social_visits,Multi-institution minus VIT,9,0.0,0.015379303894560485,0.015379303894560485,True,False,crosses_zero

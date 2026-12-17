@@ -1,0 +1,19 @@
+{
+  "alpha": 0.08,
+  "bootstraps": 10,
+  "gamma_max": 1.5,
+  "n_gamma": 5,
+  "n_complete": {
+    "VIT": 420,
+    "Multi-institution": 86
+  },
+  "n_vit_smokers_complete": 394,
+  "simulation_replicates": 10,
+  "cv_repeats": 2,
+  "cv_folds": 3,
+  "estimator_benchmark": "Pearson v1-style vs Gaussian-copula v2-style, same simulated data/splits. Not exact historical v1 code.",
+  "estimator_caveat": "Binary, ordinal and count variables are rank-transformed. This approximation does not provide a validated mixed-data likelihood.",
+  "differential_definition": "Multi-institution minus VIT; paired on exact gamma, direction, scenario_id and edge.",
+  "uncertainty_note": "Bootstrap percentile intervals quantify resampling uncertainty at baseline. Scenario envelopes quantify variation over analyst-defined selection scenarios; they are not confidence intervals.",
+  "surrogate": null
+}

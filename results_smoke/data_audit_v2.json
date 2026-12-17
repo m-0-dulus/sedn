@@ -1,0 +1,46 @@
+{
+  "VIT": {
+    "n_raw": 420,
+    "n_complete_common": 420,
+    "smoking_status_counts": {
+      "1": 394,
+      "0": 26
+    },
+    "smoking_status_coding": "1=smoker, 0=non-smoker (user-confirmed)"
+  },
+  "Multi-institution": {
+    "n_raw": 101,
+    "n_complete_common": 86,
+    "smoking_status_counts": {
+      "No": 77,
+      "Yes": 24
+    }
+  },
+  "VIT_smoker_subnetwork": {
+    "n_smokers_raw": 394,
+    "n_complete_smoker_records": 394,
+    "variables": [
+      "gender_male",
+      "study_year",
+      "peer_smoker_count",
+      "free_cigarette",
+      "stress_score",
+      "cigarettes_per_day",
+      "weekly_tobacco_spend",
+      "cgpa",
+      "social_visits"
+    ]
+  },
+  "common_variables": [
+    "gender_male",
+    "study_year",
+    "peer_smoker_count",
+    "free_cigarette",
+    "social_visits",
+    "smoking_status"
+  ],
+  "estimator": "Exploratory Gaussian-copula rank-score graphical lasso; not a fully specified mixed graphical model.",
+  "estimator_caveat": "Binary, ordinal and count variables are rank-transformed. This approximation does not provide a validated mixed-data likelihood.",
+  "selection_caveat": "Weights encode hypothetical relative selection scenarios, not estimated inclusion probabilities.",
+  "target_population_caveat": "Common target population is a sensitivity-analysis assumption, not identified by these data."
+}
