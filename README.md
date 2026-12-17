@@ -59,19 +59,21 @@ The implementation includes:
 6. **Synthetic simulation experiments** for estimator benchmarking and surrogate-model development.
 7. **An exploratory VIT smoker-only network** using an expanded set of variables.
 
+
+
 ## Method
 
 ### Edge sensitivity envelope
 
-For edge \(e\), let \(\hat w_e(\gamma)\) be its estimated weight under a specified selection scenario \(\gamma\). Over a scenario set \(\Gamma\), the edge sensitivity envelope is
+For an edge $e$, let $\hat{w}_e(\gamma)$ be its estimated weight under a specified selection scenario $\gamma$. Over a scenario set $\Gamma$, the edge sensitivity envelope is:
 
-\[
-\mathcal E_e(\Gamma)=
+$$
+\mathcal{E}_e(\Gamma) =
 \left[
-\inf_{\gamma\in\Gamma}\hat w_e(\gamma),
-\sup_{\gamma\in\Gamma}\hat w_e(\gamma)
-\right].
-\]
+\inf_{\gamma \in \Gamma} \hat{w}_e(\gamma),
+\sup_{\gamma \in \Gamma} \hat{w}_e(\gamma)
+\right]
+$$
 
 The envelope describes the range of estimates across the scenarios examined. Its width is a measure of scenario sensitivity, not a sampling confidence interval.
 
@@ -79,23 +81,26 @@ The envelope describes the range of estimates across the scenarios examined. Its
 
 The implementation defines the cohort contrast as **Multi-institution minus VIT**:
 
-\[
+$$
 \Delta_e(\gamma_1,\gamma_2)
 =
-\hat w_{e,\mathrm{Multi}}(\gamma_2)
+\hat{w}_{e,\mathrm{Multi}}(\gamma_2)
 -
-\hat w_{e,\mathrm{VIT}}(\gamma_1).
-\]
+\hat{w}_{e,\mathrm{VIT}}(\gamma_1)
+$$
 
-The differential envelope is calculated over the explicitly paired scenario set \(\Gamma_{12}\):
+The differential envelope is calculated over the explicitly paired scenario set $\Gamma_{12}$:
 
-\[
-\mathcal D_e(\Gamma_{12})=
+$$
+\mathcal{D}_e(\Gamma_{12}) =
 \left[
-\inf_{(\gamma_1,\gamma_2)\in\Gamma_{12}}\Delta_e(\gamma_1,\gamma_2),
-\sup_{(\gamma_1,\gamma_2)\in\Gamma_{12}}\Delta_e(\gamma_1,\gamma_2)
-\right].
-\]
+\inf_{(\gamma_1,\gamma_2)\in\Gamma_{12}}
+\Delta_e(\gamma_1,\gamma_2),
+\;
+\sup_{(\gamma_1,\gamma_2)\in\Gamma_{12}}
+\Delta_e(\gamma_1,\gamma_2)
+\right]
+$$
 
 In the current implementation, cohort scenarios are paired using the same scenario ID, gamma, and direction. This is a restricted scenario design; it does not explore every possible cohort-specific combination.
 
