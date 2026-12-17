@@ -82,12 +82,9 @@ The envelope describes the range of estimates across the scenarios examined. Its
 The implementation defines the cohort contrast as **Multi-institution minus VIT**:
 
 $$
-\Delta_e(\gamma_1,\gamma_2)
-=
-\hat{w}_{e,\mathrm{Multi}}(\gamma_2)
--
-\hat{w}_{e,\mathrm{VIT}}(\gamma_1)
+\Delta_e(\gamma_1,\gamma_2) = \hat{w}_{e,\mathrm{Multi}}(\gamma_2) - \hat{w}_{e,\mathrm{VIT}}(\gamma_1)
 $$
+
 
 The differential envelope is calculated over the explicitly paired scenario set $\Gamma_{12}$:
 
