@@ -7,9 +7,9 @@ from scipy.stats import rankdata, norm
 from sklearn.covariance import graphical_lasso
 from sklearn.metrics import roc_auc_score, average_precision_score
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
 from sklearn.dummy import DummyRegressor
-from sklearn.model_selection import RepeatedKFold, cross_validate
+from sklearn.model_selection import RepeatedKFold, cross_validate, GroupShuffleSplit
 import joblib
 
 FEATURES = ["gender_male","study_year","peer_smoker_count","free_cigarette","social_visits","smoking_status"]
@@ -49,7 +49,7 @@ def load_vit(path):
       "weekly_tobacco_spend":pd.to_numeric(d["Weekly Tobacco Spend"],errors="coerce"),
       "cgpa":pd.to_numeric(d["CGPA"],errors="coerce"),
       "social_visits":common.social_visits})
-   
+    # User-confirmed coding: 1=smoker, 0=non-smoker.
     smoker=smoker.loc[common.smoking_status.eq(1)].reset_index(drop=True)
     return common,d,smoker
 
@@ -92,7 +92,7 @@ def weighted_corr(z,w=None):
     np.fill_diagonal(corr,1)
     return corr
 
-def fit_network(x, alpha=.08, weights=None, estimator="copula"):
+def fit_network(x, alpha=.08, weights=None, estimator="copula", max_iter=500):
     vals=x.to_numpy(float)
     if estimator=="copula":
         z=normal_scores(vals)
@@ -104,7 +104,7 @@ def fit_network(x, alpha=.08, weights=None, estimator="copula"):
     corr=.98*corr+.02*np.eye(corr.shape[0])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        _,prec=graphical_lasso(emp_cov=corr,alpha=float(alpha),max_iter=500,tol=1e-5)
+        _,prec=graphical_lasso(emp_cov=corr,alpha=float(alpha),max_iter=int(max_iter),tol=1e-5)
     d=np.sqrt(np.maximum(np.diag(prec),1e-12))
     pc=-prec/np.outer(d,d); np.fill_diagonal(pc,0)
     return pd.DataFrame(pc,index=x.columns,columns=x.columns)
@@ -117,7 +117,7 @@ def scenario_weights(x,gamma,direction,variables=SELECT_VARS):
 
 def scenario_grid(gamma_max, n_gamma):
     gs=np.linspace(0,float(gamma_max),int(n_gamma))
-    
+    # Canonical scenario key is the exact numeric pair (gamma,direction).
     return [(float(g),int(d)) for g in gs for d in ([1] if np.isclose(g,0) else [-1,1])]
 
 def edge_long(net,cohort,gamma,direction):
@@ -139,12 +139,12 @@ def run_cohort(x,cohort,alpha,bootstraps,seed,gamma_max,n_gamma):
         if np.isclose(gamma,0): baseline=net.copy()
         allrows.extend(edge_long(net,cohort,gamma,direction))
     scen=pd.DataFrame(allrows)
-    
+    # Envelope and plotted data are generated from this same scenario-level CSV.
     sens=(scen.groupby(["cohort","node_1","node_2"],as_index=False)
           .edge_weight.agg(envelope_min="min",envelope_max="max"))
     sens["envelope_width"]=sens.envelope_max-sens.envelope_min
     sens["baseline_weight"]=[baseline.loc[r.node_1,r.node_2] for r in sens.itertuples()]
-    
+    # Ordinary nonparametric bootstrap at baseline: sampling uncertainty only.
     pairs=list(zip(sens.node_1,sens.node_2))
     for b in range(int(bootstraps)):
         idx=rng.integers(0,len(x),len(x))
@@ -164,8 +164,32 @@ def run_cohort(x,cohort,alpha,bootstraps,seed,gamma_max,n_gamma):
     sens["scenario_envelope_is_not_bootstrap_ci"]=True
     return baseline,scen,sens,bdf
 
+
+def scenario_selection_summary(scenarios, threshold=0.05):
+    """Descriptive scenario-selection diagnostics; threshold is not a significance test."""
+    required={"cohort","scenario_id","node_1","node_2","edge_weight"}
+    missing=required.difference(scenarios.columns)
+    if missing: raise ValueError(f"Scenario table missing columns: {sorted(missing)}")
+    d=scenarios.copy(); d["selected"]=d.edge_weight.abs()>float(threshold)
+    rows=[]
+    for (cohort,a,b),g in d.groupby(["cohort","node_1","node_2"],sort=True):
+        chosen=g.loc[g.selected,"edge_weight"]
+        signs=set(np.sign(chosen.to_numpy()).astype(int)) if len(chosen) else set()
+        n_selected=int(g.selected.sum()); n_total=int(len(g))
+        if n_selected==0: status="Persistently absent"
+        elif n_selected<n_total: status="Intermittently selected"
+        elif len(signs)>1: status="Selection-sensitive (sign reversal)"
+        else: status="Stable nonzero"
+        rows.append({"cohort":cohort,"node_1":a,"node_2":b,"n_scenarios":n_total,
+          "n_selected_scenarios":n_selected,"scenario_selection_frequency":n_selected/n_total,
+          "scenario_selection_threshold":float(threshold),
+          "scenario_sign_consistent_when_selected":bool(len(signs)<=1),
+          "scenario_classification":status})
+    return pd.DataFrame(rows)
+
+
 def make_differential(scenarios):
-   
+    # Strict paired join: same gamma and direction in both cohorts only.
     vit=scenarios.query("cohort == 'VIT'").drop(columns="cohort")
     multi=scenarios.query("cohort == 'Multi-institution'").drop(columns="cohort")
     keys=["scenario_id","gamma","direction","node_1","node_2"]
@@ -205,50 +229,121 @@ def fit_network_v1_exact(x, alpha=.08):
     return pd.DataFrame(pc,index=x.columns,columns=x.columns)
 
 
-def simulate_surrogate(n_sim=300, seed=123, alpha=.08, repeats=5, folds=5):
-    """Synthetic-only RF surrogate for mean edge-envelope width; never trained on participant outcomes."""
+def simulate_surrogate(n_sim=300, seed=123, alpha=.08, repeats=5):
+    """Synthetic-only paired-cohort emulator for differential-envelope width and sign robustness.
+
+    Each simulation is a group. All edges from a simulation are kept together during
+    train/test splitting to prevent edge-level leakage across folds.
+    """
     rng=np.random.default_rng(seed); records=[]; p=len(FEATURES)
     upper=np.triu_indices(p,1)
+    directions=[(0.0,1)]
     for sid in range(int(n_sim)):
-        n=int(rng.integers(100,421)); A=np.zeros((p,p))
+        n1=int(rng.integers(140,421)); n2=int(rng.integers(70,181))
+        base=np.zeros((p,p)); perturb=np.zeros((p,p))
         for i in range(p):
             for j in range(i+1,p):
-                if rng.random()<.28: A[i,j]=A[j,i]=rng.uniform(-.28,.28)
-        eig=np.linalg.eigvalsh(A); A=A/(max(abs(eig).max(),1)*1.15)
-        cov=np.linalg.inv(np.eye(p)-A)
-        cov=cov/np.sqrt(np.outer(np.diag(cov),np.diag(cov)))
-        X=rng.multivariate_normal(np.zeros(p),cov,size=n)
-        X=(X-X.mean(0))/np.maximum(X.std(0),1e-6)
-        x=pd.DataFrame(X,columns=FEATURES)
-        score=x[SELECT_VARS].mean(axis=1).to_numpy()
-        gamma_max=float(rng.uniform(.5,2.0)); gs=[0.,gamma_max/3,2*gamma_max/3,gamma_max]
-        mats=[]
+                if rng.random()<.32:
+                    v=rng.uniform(-.30,.30); base[i,j]=base[j,i]=v
+                if rng.random()<.10:
+                    v=rng.uniform(-.12,.12); perturb[i,j]=perturb[j,i]=v
+        A1=base.copy(); A2=base+perturb
+        def stable_precision(A):
+            ev=np.linalg.eigvalsh(A)
+            return A/(max(abs(ev).max(),1)*1.2)
+        A1=stable_precision(A1); A2=stable_precision(A2)
+        covs=[]
+        for A in (A1,A2):
+            c=np.linalg.inv(np.eye(p)-A)
+            c=c/np.sqrt(np.outer(np.diag(c),np.diag(c)))
+            covs.append(c)
+        X1=rng.multivariate_normal(np.zeros(p),covs[0],size=n1)
+        X2=rng.multivariate_normal(np.zeros(p),covs[1],size=n2)
+        x1=pd.DataFrame(X1,columns=FEATURES); x2=pd.DataFrame(X2,columns=FEATURES)
+        # Convert selected variables to mixed binary/ordinal measurements, matching the
+        # broad data structure of the empirical application.
+        for x in (x1,x2):
+            for c in ["gender_male","free_cigarette","smoking_status"]:
+                x[c]=(x[c]>np.quantile(x[c],.5)).astype(float)
+            for c in ["study_year","peer_smoker_count","social_visits"]:
+                x[c]=pd.qcut(x[c].rank(method="first"),4,labels=False).astype(float)
+        gamma_max=float(rng.uniform(.35,1.8))
+        gs=[0.,gamma_max/2,gamma_max]
+        nets1=[]; nets2=[]
         for g in gs:
-            for direction in ((1,) if g==0 else (-1,1)):
-                if g==0: w=None
-                else:
-                    lw=-g*direction*score; lw-=lw.max(); w=np.exp(lw); w/=w.sum()
-                mats.append(fit_network(x,alpha,w,'pearson').to_numpy())
-        stack=np.stack(mats); widths=np.max(stack,axis=0)-np.min(stack,axis=0)
-        target=float(np.mean(widths[upper]))
-        records.append({"n":n,"p":p,"true_edge_density":float(np.mean(np.abs(A[upper])>1e-10)),
-          "mean_abs_true_edge":float(np.mean(np.abs(A[upper]))),"gamma_max":gamma_max,
-          "selection_score_sd":float(np.std(score)),"target_mean_edge_envelope_width":target})
+            for direction in ((1,) if np.isclose(g,0) else (-1,1)):
+                w1=None if np.isclose(g,0) else scenario_weights(x1,g,direction)
+                w2=None if np.isclose(g,0) else scenario_weights(x2,g,direction)
+                nets1.append(fit_network(x1,alpha,w1,"copula",max_iter=100).to_numpy())
+                nets2.append(fit_network(x2,alpha,w2,"copula",max_iter=100).to_numpy())
+        st1=np.stack(nets1); st2=np.stack(nets2)
+        diffs=st2-st1
+        base_diff=st2[0]-st1[0]
+        score_sd1=float(np.std(normal_scores(x1[SELECT_VARS].to_numpy()).mean(axis=1)))
+        score_sd2=float(np.std(normal_scores(x2[SELECT_VARS].to_numpy()).mean(axis=1)))
+        density=float((np.mean(np.abs(A1[upper])>1e-10)+np.mean(np.abs(A2[upper])>1e-10))/2)
+        mean_abs=float((np.mean(np.abs(A1[upper]))+np.mean(np.abs(A2[upper])))/2)
+        for k,(i,j) in enumerate(zip(*upper)):
+            vals=diffs[:,i,j]
+            lo=float(np.min(vals)); hi=float(np.max(vals)); width=hi-lo
+            # Sign robustness is 1 only if the entire scenario envelope is strictly
+            # on one side of zero. Exact zero endpoints count as non-robust.
+            robust=int(hi<0.0 or lo>0.0)
+            records.append({"simulation":sid,"n_vit":n1,"n_multi":n2,"p":p,
+              "true_edge_density":density,"mean_abs_true_edge":mean_abs,
+              "gamma_max":gamma_max,"selection_score_sd_vit":score_sd1,
+              "selection_score_sd_multi":score_sd2,"edge_index":k,
+              "edge_node_1":str(FEATURES[i]),"edge_node_2":str(FEATURES[j]),
+              "baseline_difference":float(base_diff[i,j]),
+              "abs_baseline_difference":abs(float(base_diff[i,j])),
+              "differential_envelope_width":width,"sign_robustness":robust})
     sim=pd.DataFrame(records)
-    features=[c for c in sim.columns if c!="target_mean_edge_envelope_width"]
-    X=sim[features]; y=sim.target_mean_edge_envelope_width
-    model=RandomForestRegressor(n_estimators=300,min_samples_leaf=2,max_features=.9,random_state=seed,n_jobs=1)
-    cv=RepeatedKFold(n_splits=int(folds),n_repeats=int(repeats),random_state=seed)
-    scores=cross_validate(model,X,y,cv=cv,scoring={"r2":"r2","mae":"neg_mean_absolute_error","rmse":"neg_root_mean_squared_error"},n_jobs=-1)
-    model.fit(X,y)
-    metrics={"simulation_rows":int(n_sim),"cv_folds":int(folds),"cv_repeats":int(repeats),
-      "cv_r2_mean":float(np.mean(scores['test_r2'])),"cv_r2_sd":float(np.std(scores['test_r2'],ddof=1)),
-      "cv_mae_mean":float(-np.mean(scores['test_mae'])),"cv_mae_sd":float(np.std(-scores['test_mae'],ddof=1)),
-      "cv_rmse_mean":float(-np.mean(scores['test_rmse'])),"cv_rmse_sd":float(np.std(-scores['test_rmse'],ddof=1)),
-      "target":"Mean edge-wise selection-scenario envelope width in synthetic networks",
-      "interpretation":"Synthetic simulation emulator only. Not trained on human respondents and not a smoking-risk or individual-outcome predictor."}
-    cvrows=pd.DataFrame({"fold_score_r2":scores['test_r2'],"fold_score_mae":-scores['test_mae'],"fold_score_rmse":-scores['test_rmse']})
-    return model,sim,metrics,cvrows
+    feature_cols=["n_vit","n_multi","p","true_edge_density","mean_abs_true_edge",
+      "gamma_max","selection_score_sd_vit","selection_score_sd_multi","edge_index",
+      "baseline_difference","abs_baseline_difference"]
+    X=sim[feature_cols]; y_width=sim["differential_envelope_width"].astype(float)
+    y_sign=sim["sign_robustness"].astype(int); groups=sim["simulation"]
+    width_model=RandomForestRegressor(n_estimators=350,min_samples_leaf=2,max_features=.9,
+                                      random_state=seed,n_jobs=-1)
+    sign_model=RandomForestClassifier(n_estimators=350,min_samples_leaf=2,max_features=.9,
+                                      class_weight="balanced_subsample",random_state=seed,n_jobs=-1)
+    splitter=GroupShuffleSplit(n_splits=int(repeats),test_size=.20,random_state=seed)
+    fold_rows=[]
+    for fold,(tr,te) in enumerate(splitter.split(X,y_width,groups)):
+        rm=RandomForestRegressor(n_estimators=250,min_samples_leaf=2,max_features=.9,
+                                 random_state=seed+fold,n_jobs=-1)
+        cm=RandomForestClassifier(n_estimators=250,min_samples_leaf=2,max_features=.9,
+                                  class_weight="balanced_subsample",random_state=seed+fold,n_jobs=-1)
+        rm.fit(X.iloc[tr],y_width.iloc[tr]); yp=rm.predict(X.iloc[te])
+        cm.fit(X.iloc[tr],y_sign.iloc[tr]); ps=cm.predict_proba(X.iloc[te])[:,1]
+        yh=(ps>=.5).astype(int)
+        from sklearn.metrics import balanced_accuracy_score, f1_score, roc_auc_score, brier_score_loss
+        fold_rows.append({"fold":fold,"width_mae":float(mean_absolute_error(y_width.iloc[te],yp)),
+          "width_rmse":float(np.sqrt(mean_squared_error(y_width.iloc[te],yp))),
+          "width_r2":float(r2_score(y_width.iloc[te],yp)),
+          "sign_balanced_accuracy":float(balanced_accuracy_score(y_sign.iloc[te],yh)),
+          "sign_f1":float(f1_score(y_sign.iloc[te],yh,zero_division=0)),
+          "sign_roc_auc":float(roc_auc_score(y_sign.iloc[te],ps)) if y_sign.iloc[te].nunique()>1 else np.nan,
+          "sign_brier":float(brier_score_loss(y_sign.iloc[te],ps)),
+          "n_test_simulations":int(groups.iloc[te].nunique()),
+          "sign_positive_fraction_test":float(y_sign.iloc[te].mean())})
+    width_model.fit(X,y_width); sign_model.fit(X,y_sign)
+    metrics={"simulation_count":int(n_sim),"edge_rows":int(len(sim)),
+      "grouped_holdout_repeats":int(repeats),"test_fraction":0.20,
+      "width_mae_mean":float(np.mean([r["width_mae"] for r in fold_rows])),
+      "width_mae_sd":float(np.std([r["width_mae"] for r in fold_rows],ddof=1)) if len(fold_rows)>1 else 0.0,
+      "width_rmse_mean":float(np.mean([r["width_rmse"] for r in fold_rows])),
+      "width_r2_mean":float(np.nanmean([r["width_r2"] for r in fold_rows])),
+      "sign_balanced_accuracy_mean":float(np.mean([r["sign_balanced_accuracy"] for r in fold_rows])),
+      "sign_f1_mean":float(np.mean([r["sign_f1"] for r in fold_rows])),
+      "sign_roc_auc_mean":float(np.nanmean([r["sign_roc_auc"] for r in fold_rows])),
+      "sign_brier_mean":float(np.mean([r["sign_brier"] for r in fold_rows])),
+      "sign_positive_fraction":float(y_sign.mean()),
+      "target_width":"Edge-wise width of the paired differential selection-scenario envelope",
+      "target_sign":"1 if the paired differential envelope excludes zero; 0 if it includes or touches zero",
+      "scope":"Synthetic simulation emulator only; not trained on respondent outcomes and not an individual smoking-risk predictor.",
+      "validation":"Repeated grouped holdouts; all edges from a simulation are kept in one partition to prevent simulation-level leakage."}
+    return {"width":width_model,"sign":sign_model,"feature_columns":feature_cols},sim,metrics,pd.DataFrame(fold_rows)
 
 
 def simulate_benchmark(n_sim=100,seed=2026,alpha=.08,repeats=5,folds=5):
@@ -266,7 +361,7 @@ def simulate_benchmark(n_sim=100,seed=2026,alpha=.08,repeats=5,folds=5):
         cov=cov/np.sqrt(np.outer(np.diag(cov),np.diag(cov)))
         latent=rng.multivariate_normal(np.zeros(p),cov,n)
         X=pd.DataFrame(latent,columns=FEATURES)
-        
+        # Same mixed-type transformation for both estimators, with known latent graph.
         for c in ["gender_male","free_cigarette","smoking_status"]:
             X[c]=(X[c]>np.quantile(X[c],.5)).astype(float)
         for c in ["study_year","peer_smoker_count","social_visits"]:
@@ -306,7 +401,7 @@ def main():
     ap.add_argument("--simulations",type=int,default=100)
     ap.add_argument("--cv-repeats",type=int,default=5)
     ap.add_argument("--cv-folds",type=int,default=5)
-    ap.add_argument("--surrogate-simulations",type=int,default=300)
+    ap.add_argument("--surrogate-simulations",type=int,default=100)
     ap.add_argument("--surrogate-cv-repeats",type=int,default=5)
     ap.add_argument("--surrogate-cv-folds",type=int,default=5)
     ap.add_argument("--seed",type=int,default=2026)
@@ -334,6 +429,8 @@ def main():
         net.to_csv(out/f"{cohort.lower().replace('-','_')}_baseline_v2.csv")
     scenall=pd.concat(scen,ignore_index=True)
     scenall.to_csv(out/"scenario_edge_weights_v2.csv",index=False)
+    scenario_selection_summary(scenall, threshold=0.05).to_csv(
+        out/"scenario_selection_summary_v2.csv", index=False)
     sensall=pd.concat(sens,ignore_index=True)
     sensall.to_csv(out/"edge_sensitivity_v2.csv",index=False)
     bootall=pd.concat(boots,ignore_index=True)
@@ -347,7 +444,7 @@ def main():
             comp.append({"node_1":a,"node_2":b,"weight_vit":va.loc[a,b],"weight_multi":ma.loc[a,b],
                          "signed_difference_multi_minus_vit":ma.loc[a,b]-va.loc[a,b]})
     pd.DataFrame(comp).to_csv(out/"cohort_comparison_signed_v2.csv",index=False)
-    
+
     sm=fit_network(smoker, args.alpha, None, "copula")
     sm.to_csv(out/"vit_smoker_baseline_exploratory.csv")
     sm_edges=[]
@@ -359,7 +456,7 @@ def main():
     simraw.to_csv(out/"estimator_benchmark_repeated_cv.csv",index=False)
     simsum.to_csv(out/"estimator_benchmark_summary.csv",index=False)
     surrogate, surrogate_data, surrogate_metrics, surrogate_cv = simulate_surrogate(
-        args.surrogate_simulations,args.seed+17,args.alpha,args.surrogate_cv_repeats,args.surrogate_cv_folds)
+        args.surrogate_simulations,args.seed+17,args.alpha,args.surrogate_cv_repeats)
     surrogate_data.to_csv(out/"surrogate_simulation_training_data_v2.csv",index=False)
     surrogate_cv.to_csv(out/"surrogate_cross_validation_scores_v2.csv",index=False)
     joblib.dump(surrogate,out/"sedn_surrogate_v2.joblib")
