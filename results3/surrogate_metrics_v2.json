@@ -1,0 +1,19 @@
+{
+  "simulation_count": 100,
+  "edge_rows": 1500,
+  "grouped_holdout_repeats": 5,
+  "test_fraction": 0.2,
+  "width_mae_mean": 0.023767057481531004,
+  "width_mae_sd": 0.002227238787391231,
+  "width_rmse_mean": 0.03363505960866282,
+  "width_r2_mean": 0.4139839536102703,
+  "sign_balanced_accuracy_mean": 0.8793683331344931,
+  "sign_f1_mean": 0.8507804907884546,
+  "sign_roc_auc_mean": 0.9598807159380052,
+  "sign_brier_mean": 0.07767888456402046,
+  "sign_positive_fraction": 0.37533333333333335,
+  "target_width": "Edge-wise width of the paired differential selection-scenario envelope",
+  "target_sign": "1 if the paired differential envelope excludes zero; 0 if it includes or touches zero",
+  "scope": "Synthetic simulation emulator only; not trained on respondent outcomes and not an individual smoking-risk predictor.",
+  "validation": "Repeated grouped holdouts; all edges from a simulation are kept in one partition to prevent simulation-level leakage."
+}
