@@ -17,3 +17,4 @@ This is a software smoke test, not a publication-grade validation run. The small
 
 ## Important estimator note
 The current rank-Gaussian/copula + graphical-lasso estimator remains an exploratory approximation for mixed binary, ordinal and count data. The Pearson comparison is a v1-style proxy because the historical v1 source code was not present among the supplied files. To make an exact v1-versus-v2 claim, add the actual v1 implementation and rerun both methods on the same simulated datasets and splits.
+
