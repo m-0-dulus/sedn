@@ -124,3 +124,4 @@ with tabs[6]:
     if audit: st.json(audit)
     st.json(summary)
     st.warning("Do not describe the Gaussian-copula approximation as a fully specified mixed graphical model. A dedicated mixed-data estimator (for example, an appropriately specified MGM implementation) still needs independent validation before publication.")
+    
